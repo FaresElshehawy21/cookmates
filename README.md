@@ -3,6 +3,17 @@
 Flutter + Firebase app: find recipes (live **TheMealDB** API), scan an ingredient with
 **on-device ML Kit**, save favourites, **chat in real time**, and **video-call** a friend while cooking.
 
+## Team
+Mobile Programming (Flutter & Dart) - Alexandria National University, Faculty of Computer and Information
+
+| Name | ID |
+|---|---|
+| Fares Ahmed | 2405404 |
+| Engy Mohamed | 2405135 |
+| Fatma Abdelrahman | 2405148 |
+| Bishoy Magdy | 2405128 |
+| Yahya Mohammed | 2405144 |
+
 ## Requirement checklist
 | Requirement | Where |
 |---|---|
