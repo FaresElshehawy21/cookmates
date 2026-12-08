@@ -1,5 +1,4 @@
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../config/secrets.dart';
@@ -54,11 +53,11 @@ class _CallScreenState extends State<CallScreen> {
       await engine.startPreview();
       // Temporary token from Agora Console; it only works for the channel in _room.
       await engine.joinChannel(
-        token: kReleaseMode ? Secrets.agoraToken2 : Secrets.agoraToken1,
-        channelId: _room,
-        uid: kReleaseMode ? 2 : 1, // debug (emulator) = 1, release APK (phone) = 2
-        options: const ChannelMediaOptions(clientRoleType: ClientRoleType.clientRoleBroadcaster),
-      );
+          token: Secrets.agoraToken1,
+          channelId: _room,
+          uid: 0, // 0 = Agora assigns a unique uid to each device
+          options: const ChannelMediaOptions(clientRoleType: ClientRoleType.clientRoleBroadcaster),
+);
       _engine = engine;
     } catch (e) {
       setState(() => _error = 'Could not start the call: $e');
