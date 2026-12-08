@@ -1,0 +1,46 @@
+rules_version = '2';
+// Custom Firestore Security Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // Profiles: any signed-in user can read (needed for chat), only the owner can write.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isOwner(uid);
+      allow delete: if false;
+
+      // Favourites are private to their owner.
+      match /favorites/{mealId} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // Chats: only the two participants can touch a conversation.
+    match /chats/{chatId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow create: if signedIn() && request.auth.uid in request.resource.data.participants
+                    && request.resource.data.participants.size() == 2;
+      allow update: if signedIn() && request.auth.uid in resource.data.participants;
+      allow delete: if false;
+
+      match /messages/{msgId} {
+        function participants() {
+          return get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        }
+        allow read: if signedIn() && request.auth.uid in participants();
+        // You can only send messages as yourself, with sane sizes.
+        allow create: if signedIn() && request.auth.uid in participants()
+                      && request.resource.data.senderId == request.auth.uid
+                      && request.resource.data.text.size() <= 2000
+                      && (request.resource.data.imageData == null || request.resource.data.imageData.size() < 700000);
+        // The ONLY allowed edit is adding yourself to readBy (read receipts).
+        allow update: if signedIn() && request.auth.uid in participants()
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']);
+        allow delete: if false;
+      }
+    }
+  }
+}

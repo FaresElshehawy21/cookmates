@@ -1,0 +1,16 @@
+# Build outputs and tooling
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+*.iml
+.idea/
+# Secrets - NEVER commit these
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+lib/firebase_options.dart
+lib/config/secrets.dart
+functions/node_modules/
+*.jks
+key.properties
