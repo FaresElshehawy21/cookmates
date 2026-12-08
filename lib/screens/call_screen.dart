@@ -81,7 +81,7 @@ class _CallScreenState extends State<CallScreen> {
       controller: VideoViewController.remote(
         rtcEngine: _engine!,
         canvas: VideoCanvas(uid: _remoteUid),
-        connection: RtcConnection(channelId: _room),
+        connection: const RtcConnection(channelId: _room),
       ),
     );
   }

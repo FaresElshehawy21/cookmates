@@ -24,6 +24,7 @@ class ScanScreen extends StatefulWidget {
 class _ScanScreenState extends State<ScanScreen> {
   final _ml = MlService();
   final _picker = ImagePicker();
+  final _manualCtrl = TextEditingController();
 
   File? _photo;
   List<String> _labels = [];
@@ -36,15 +37,28 @@ class _ScanScreenState extends State<ScanScreen> {
 
   @override
   void dispose() {
+    _manualCtrl.dispose();
     _ml.dispose();
     super.dispose();
   }
 
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _pick(ImageSource source) async {
-    final x = await _picker.pickImage(source: source, maxWidth: 1024);
+    XFile? x;
+    try {
+      x = await _picker.pickImage(source: source, maxWidth: 1024);
+    } catch (_) {
+      _snack('Could not open the camera/gallery. Check the app permissions.');
+      return;
+    }
     if (x == null) return;
+
     setState(() {
-      _photo = File(x.path);
+      _photo = File(x!.path);
       _scanning = true;
       _labels = [];
       _results = [];
@@ -55,7 +69,7 @@ class _ScanScreenState extends State<ScanScreen> {
       final labels = await _ml.labelImage(_photo!);
       if (mounted) setState(() => _labels = labels);
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not analyse the image.')));
+      _snack('Could not analyse the image.');
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -78,6 +92,19 @@ class _ScanScreenState extends State<ScanScreen> {
     }
   }
 
+  /// Manual search: "Chicken Breast" -> "chicken_breast" (the API expects
+  /// underscores for multi-word ingredients). Remove the replaceAll if your
+  /// API does not need it.
+  void _submitManual() {
+    final name = _manualCtrl.text
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'\s+'), '_');
+    if (name.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    _findRecipes(name);
+  }
+
   @override
   Widget build(BuildContext context) {
     // Hide the photo while the keyboard is open so the screen does not overflow.
@@ -87,13 +114,29 @@ class _ScanScreenState extends State<ScanScreen> {
       appBar: AppBar(title: const Text('Scan an ingredient')),
       body: Column(children: [
         if (_photo != null && !keyboardOpen)
-          SizedBox(height: 180, width: double.infinity, child: Image.file(_photo!, fit: BoxFit.cover)),
+          SizedBox(
+            height: 180,
+            width: double.infinity,
+            child: Image.file(_photo!, fit: BoxFit.cover),
+          ),
         Padding(
           padding: const EdgeInsets.all(12),
           child: Row(children: [
-            Expanded(child: FilledButton.icon(onPressed: () => _pick(ImageSource.camera), icon: const Icon(Icons.camera_alt), label: const Text('Camera'))),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => _pick(ImageSource.camera),
+                icon: const Icon(Icons.camera_alt),
+                label: const Text('Camera'),
+              ),
+            ),
             const SizedBox(width: 12),
-            Expanded(child: OutlinedButton.icon(onPressed: () => _pick(ImageSource.gallery), icon: const Icon(Icons.photo), label: const Text('Gallery'))),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _pick(ImageSource.gallery),
+                icon: const Icon(Icons.photo),
+                label: const Text('Gallery'),
+              ),
+            ),
           ]),
         ),
         if (_scanning) const LinearProgressIndicator(),
@@ -104,7 +147,9 @@ class _ScanScreenState extends State<ScanScreen> {
               for (final l in _labels)
                 ActionChip(
                   label: Text(l),
-                  backgroundColor: _selected == l ? Theme.of(context).colorScheme.primaryContainer : null,
+                  backgroundColor: _selected == l
+                      ? Theme.of(context).colorScheme.primaryContainer
+                      : null,
                   onPressed: () => _findRecipes(l),
                 ),
             ]),
@@ -112,28 +157,37 @@ class _ScanScreenState extends State<ScanScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           child: TextField(
+            controller: _manualCtrl,
             textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Or type the ingredient (e.g. banana)',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.arrow_forward),
+                tooltip: 'Search',
+                onPressed: _submitManual,
+              ),
+              border: const OutlineInputBorder(),
               isDense: true,
             ),
-            onSubmitted: (value) {
-              final name = value.trim();
-              if (name.isNotEmpty) _findRecipes(name);
-            },
+            onSubmitted: (_) => _submitManual(),
           ),
         ),
         Expanded(
           child: _photo == null && _selected == null
-              ? const EmptyView(icon: Icons.document_scanner, message: 'Take a photo of an ingredient\nto find recipes that use it.')
+              ? const EmptyView(
+                  icon: Icons.document_scanner,
+                  message: 'Take a photo of an ingredient\nto find recipes that use it.',
+                )
               : _loadingRecipes
                   ? const LoadingView()
                   : _error != null
                       ? ErrorView(error: _error, onRetry: () => _findRecipes(_selected!))
                       : (_selected != null && _results.isEmpty)
-                          ? const EmptyView(icon: Icons.search_off, message: 'No recipes found.\nTry another chip or type the name.')
+                          ? const EmptyView(
+                              icon: Icons.search_off,
+                              message: 'No recipes found.\nTry another chip or type the name.',
+                            )
                           : MealGrid(meals: _results),
         ),
       ]),
